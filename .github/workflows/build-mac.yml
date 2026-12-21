@@ -6,7 +6,7 @@ on:
 
 jobs:
   dmg:
-    runs-on: macos-14   # Apple Silicon; o build x86_64 é cruzado pelo Xcode
+    runs-on: macos-latest   # Mac Apple Silicon atual do GitHub; o build x86_64 é cruzado pelo Xcode
     steps:
       - uses: actions/checkout@v4
 
