@@ -102,6 +102,20 @@ enum HaylouProto {
     }
 }
 
+// MARK: - identificação sem depender do nome
+
+enum Identity {
+    /// JBL Wave Buds 2 pelo perfil Device ID do Bluetooth: fabricante Harman (0x0ECB), produto 0x2100.
+    static func isWaveBuds2(vendor: Int, product: Int) -> Bool { vendor == 0x0ECB && product == 0x2100 }
+
+    /// Modelo Haylou: PID do app Haylou (S40 = 34, S30 = 20), depois o nome; sem pista vira S40 (o perfil com mais modos).
+    static func haylouModel(product: Int, name: String) -> String {
+        if product == 34 { return "S40" }
+        if product == 20 { return "S30" }
+        return name.range(of: "S30", options: .caseInsensitive) != nil ? "S30" : "S40"
+    }
+}
+
 // MARK: - autoteste
 
 enum Selftest {
@@ -124,6 +138,10 @@ enum Selftest {
         ok = ok && WaveBudsProto.parse(reply(1, 0, 0)) == "Cancelamento de ruído" && WaveBudsProto.parse(reply(0, 1, 0)) == "Ambiente"
             && WaveBudsProto.parse(reply(0, 0, 1)) == "Talk-through" && WaveBudsProto.parse(reply(0, 0, 0)) == "Desligado"
             && WaveBudsProto.parse([0xAA, 0x91]) == "Desligado" && WaveBudsProto.commands.count == 4
+
+        ok = ok && Identity.isWaveBuds2(vendor: 0x0ECB, product: 0x2100) && !Identity.isWaveBuds2(vendor: 0x005D, product: 0x223B)
+            && Identity.haylouModel(product: 34, name: "Meu fone") == "S40" && Identity.haylouModel(product: 20, name: "x") == "S30"
+            && Identity.haylouModel(product: 0, name: "HAYLOU S30") == "S30" && Identity.haylouModel(product: 0, name: "Fone do Luiz") == "S40"
         return ok
     }
 }

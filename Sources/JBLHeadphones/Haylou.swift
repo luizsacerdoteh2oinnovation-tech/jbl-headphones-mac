@@ -8,7 +8,8 @@ final class Haylou: Device, IOBluetoothRFCOMMChannelDelegate {
     // UUID 0000FD3D-0000-1000-8000-00805F9B34FB, o mesmo canal que o app Haylou Sound usa.
     static let spp = IOBluetoothSDPUUID(data: Data([0x00, 0x00, 0xFD, 0x3D, 0x00, 0x00, 0x10, 0x00, 0x80, 0x00, 0x00, 0x80, 0x5F, 0x9B, 0x34, 0xFB]))
 
-    private let token: String
+    private let model: String                 // "S40" ou "S30"
+    var address: String?                      // fone escolhido pela detecção automática (nil = escolhe sozinho)
     private let map: [(wire: UInt8, mode: Mode)]
     private var btDevice: IOBluetoothDevice?
     private var channel: IOBluetoothRFCOMMChannel?
@@ -19,8 +20,8 @@ final class Haylou: Device, IOBluetoothRFCOMMChannelDelegate {
     private var waiter: (op: UInt8, cont: CheckedContinuation<HFrame, Error>)?
     private var timeout: DispatchWorkItem?
 
-    init(name: String, image: String, token: String, wires: [UInt8]) {
-        self.token = token
+    init(name: String, image: String, model: String, wires: [UInt8]) {
+        self.model = model
         let chosen = wires.compactMap { w in HaylouProto.all.first { $0.wire == w } }
         self.map = chosen
         super.init(name: name, image: image, modes: chosen.map { $0.mode })
@@ -78,11 +79,12 @@ final class Haylou: Device, IOBluetoothRFCOMMChannelDelegate {
     private func connect() async throws {
         drop()
         status = "Procurando o fone pareado..."
-        let paired = (IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice]) ?? []
-        let matches = paired.filter { ($0.name ?? "").range(of: token, options: .caseInsensitive) != nil }
-        let preferred = matches.first { ($0.name ?? "").range(of: "haylou", options: .caseInsensitive) != nil } ?? matches.first
-        guard let dev = preferred else {
-            throw Fail("Não achei o \(name) pareado. Pareie em Ajustes do Sistema > Bluetooth e deixe o fone ligado.")
+        // Qualquer nome serve: vale o fone pareado aqui que oferece o canal de controle da Haylou.
+        let haylous = Paired.list().filter { $0.isHaylou }
+        func score(_ p: PairedDevice) -> Int { (p.haylouModel == model ? 2 : 0) + (p.connected ? 1 : 0) }
+        let chosen = haylous.first { $0.device.addressString == address } ?? haylous.max { score($0) < score($1) }
+        guard let dev = chosen?.device else {
+            throw Fail("Nenhum fone Haylou pareado com este Mac. Pareie o \(name) em Ajustes do Sistema > Bluetooth e deixe o fone ligado.")
         }
         status = "Conectando..."
         if !dev.isConnected() {

@@ -28,21 +28,38 @@ enum Photos {
 final class Hub: ObservableObject {
     let devices: [String: Device]
     @Published var active: Device
+    @Published var detected = ""          // "Detectado: <nome no Bluetooth>"
 
     init() {
         let wave = WaveBuds2()
         devices = [
             "JBL/Wave Buds 2": wave,
-            "Haylou/S40": Haylou(name: "Haylou S40", image: "haylou_s40", token: "S40", wires: [1, 2, 4, 0]),
-            "Haylou/S30": Haylou(name: "Haylou S30", image: "haylou_s30", token: "S30", wires: [1, 2, 0]),
+            "Haylou/S40": Haylou(name: "Haylou S40", image: "haylou_s40", model: "S40", wires: [1, 2, 4, 0]),
+            "Haylou/S30": Haylou(name: "Haylou S30", image: "haylou_s30", model: "S30", wires: [1, 2, 0]),
         ]
         active = wave
     }
 
     func select(_ key: String) {
         guard let d = devices[key], d !== active, !active.busy else { return }
+        detected = ""
         active.close()
         active = d
+        d.apply(nil)
+    }
+
+    /// Ao abrir: acha sozinho o fone compatível pareado com este Mac (Device ID ou serviço), com qualquer nome.
+    func autoDetect() {
+        let compatible = Paired.list().filter { $0.isWaveBuds2 || $0.isHaylou }
+        guard let pick = compatible.first(where: { $0.connected }) ?? compatible.first else {
+            active.status = "Nenhum fone compatível está pareado com este Mac. Pareie o seu fone em Ajustes do Sistema > Bluetooth e reabra o app."
+            return
+        }
+        let key = pick.isWaveBuds2 ? "JBL/Wave Buds 2" : (pick.haylouModel == "S30" ? "Haylou/S30" : "Haylou/S40")
+        guard let d = devices[key] else { return }
+        if let h = d as? Haylou { h.address = pick.device.addressString }
+        if d !== active { active.close(); active = d }
+        detected = "Detectado: \"\(pick.name)\""
         d.apply(nil)
     }
 }
@@ -66,18 +83,19 @@ struct ContentView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            SidePanel(dev: hub.active, note: $note).frame(width: 330)
+            SidePanel(dev: hub.active, detected: hub.detected, note: $note).frame(width: 330)
             CatalogView(hub: hub, query: $query, note: $note)
         }
         .background(Theme.bg)
         .preferredColorScheme(.dark)
         .frame(minWidth: 940, minHeight: 640)
-        .onAppear { hub.active.apply(nil) }
+        .onAppear { hub.autoDetect() }
     }
 }
 
 struct SidePanel: View {
     @ObservedObject var dev: Device
+    let detected: String
     @Binding var note: String
     private let columns = [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)]
 
@@ -95,6 +113,9 @@ struct SidePanel: View {
             Text(dev.name).font(.system(size: 22, weight: .bold)).padding(.top, 6)
             Text(dev.current.map { "● " + $0 } ?? "Sem modo confirmado")
                 .font(.system(size: 13, weight: .bold)).foregroundColor(Theme.accent).padding(.top, 4)
+            if !detected.isEmpty {
+                Text(detected).font(.system(size: 11)).foregroundColor(Theme.muted).lineLimit(1).padding(.top, 2)
+            }
 
             Text("RUÍDO").font(.system(size: 11, weight: .bold)).tracking(1).foregroundColor(Theme.muted).padding(.top, 22)
             LazyVGrid(columns: columns, spacing: 8) {

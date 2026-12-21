@@ -6,9 +6,14 @@ final class WaveBuds2: Device, CBCentralManagerDelegate, CBPeripheralDelegate {
     static let service = CBUUID(string: "65786365-6c70-6f69-6e74-2e636f6d0000")
     static let rxUUID = CBUUID(string: "65786365-6c70-6f69-6e74-2e636f6d0001")
     static let txUUID = CBUUID(string: "65786365-6c70-6f69-6e74-2e636f6d0002")
-    static let namePrefix = "JBL Wave Buds 2"
+    static let advName = "JBL Wave Buds 2-LE"
+    static let notPaired = "Nenhum JBL Wave Buds 2 pareado com este Mac. Pareie o seu fone em Ajustes do Sistema > Bluetooth. "
+        + "Por segurança, o app só controla fones pareados aqui."
 
     private var central: CBCentralManager?
+    private var names: Set<String> = []                                   // nomes BLE aceitos (do fone pareado aqui)
+    private var candidates: [UUID: (peripheral: CBPeripheral, rssi: Int)] = [:]
+    private var picking = false
     private var peripheral: CBPeripheral?
     private var rx: CBCharacteristic?
     private var tx: CBCharacteristic?
@@ -26,6 +31,11 @@ final class WaveBuds2: Device, CBCentralManagerDelegate, CBPeripheralDelegate {
         busy = true
         pending = key.flatMap { WaveBudsProto.commands[$0] }
         if tx != nil { run(); return }
+        // Trava de segurança: o anúncio BLE do fone não diz de quem ele é; só seguimos se um Wave Buds 2
+        // estiver pareado com ESTE Mac (identificado pelo Device ID, não pelo nome).
+        let mine = Paired.list().filter { $0.isWaveBuds2 }
+        guard !mine.isEmpty else { finish(WaveBuds2.notPaired); return }
+        names = Set(mine.map { $0.name + "-LE" } + [WaveBuds2.advName])
         status = "Procurando o fone..."
         wantScan = true
         if central == nil { central = CBCentralManager(delegate: self, queue: .main) } // só aqui, para não pedir Bluetooth sem necessidade
@@ -47,12 +57,14 @@ final class WaveBuds2: Device, CBCentralManagerDelegate, CBPeripheralDelegate {
     private func scan() {
         guard let central = central else { return }
         wantScan = false
+        candidates.removeAll()
+        picking = false
         // O fone para de anunciar quando já está conectado: tenta primeiro os que o sistema já conhece.
         if let known = central.retrieveConnectedPeripherals(withServices: [WaveBuds2.service])
-            .first(where: { ($0.name ?? "").hasPrefix(WaveBuds2.namePrefix) }) {
+            .first(where: { names.contains($0.name ?? "") }) {
             connect(known); return
         }
-        central.scanForPeripherals(withServices: nil, options: nil)
+        central.scanForPeripherals(withServices: nil, options: [CBCentralManagerScanOptionAllowDuplicatesKey: true])
         let t = DispatchWorkItem { [weak self] in
             self?.fail("Fone não encontrado. Ele está ligado e perto do Mac? O app JBL do celular precisa estar fechado.")
         }
@@ -122,9 +134,23 @@ final class WaveBuds2: Device, CBCentralManagerDelegate, CBPeripheralDelegate {
     func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral,
                         advertisementData: [String: Any], rssi RSSI: NSNumber) {
         let name = (advertisementData[CBAdvertisementDataLocalNameKey] as? String) ?? peripheral.name ?? ""
-        guard name.hasPrefix(WaveBuds2.namePrefix) else { return }
-        central.stopScan()
-        connect(peripheral)
+        let rssi = RSSI.intValue
+        guard names.contains(name), rssi != 127 else { return }   // 127 = sinal indisponível
+        if (candidates[peripheral.identifier]?.rssi ?? Int.min) < rssi { candidates[peripheral.identifier] = (peripheral, rssi) }
+        guard !picking else { return }
+        // Junta os anúncios por alguns segundos e fica com o de sinal mais forte (o fone no seu ouvido, não o do vizinho).
+        // shortcut: o sinal mais forte é uma heurística; com dois Wave Buds 2 pareados em Macs vizinhos ainda pode escolher o outro.
+        picking = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in self?.pickBest() }
+    }
+
+    private func pickBest() {
+        central?.stopScan()
+        picking = false
+        // busy == false: a operação já terminou (falha ou fechamento) enquanto juntávamos anúncios; não conecta mais.
+        guard busy, peripheral == nil, let best = candidates.values.max(by: { $0.rssi < $1.rssi }) else { return }
+        candidates.removeAll()
+        connect(best.peripheral)
     }
 
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
