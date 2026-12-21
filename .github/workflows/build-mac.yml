@@ -1,0 +1,44 @@
+name: build-mac
+
+# Compila o app Swift num Mac na nuvem e gera um DMG para Apple Silicon (arm64) e outro para Intel (x86_64).
+on:
+  workflow_dispatch: {}
+
+jobs:
+  dmg:
+    runs-on: macos-14   # Apple Silicon; o build x86_64 é cruzado pelo Xcode
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Versão do Swift
+        run: swift --version
+
+      - name: DMG Apple Silicon (arm64)
+        run: |
+          chmod +x make-dmg.sh
+          ./make-dmg.sh arm64
+
+      - name: DMG Intel (x86_64)
+        run: ./make-dmg.sh x86_64
+
+      - name: Autoteste dos protocolos (arm64, nativo)
+        run: |
+          dist/arm64/stage/"JBL Headphones.app"/Contents/MacOS/JBLHeadphones --selftest
+          echo "autoteste arm64: ok"
+
+      - name: Autoteste dos protocolos (x86_64, via Rosetta, se disponível)
+        continue-on-error: true
+        run: |
+          arch -x86_64 dist/x86_64/stage/"JBL Headphones.app"/Contents/MacOS/JBLHeadphones --selftest
+          echo "autoteste x86_64: ok"
+
+      - name: Arquiteturas dos binários
+        run: |
+          lipo -archs dist/arm64/stage/"JBL Headphones.app"/Contents/MacOS/JBLHeadphones
+          lipo -archs dist/x86_64/stage/"JBL Headphones.app"/Contents/MacOS/JBLHeadphones
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JBL-Headphones-dmg
+          path: dist/*.dmg
+          retention-days: 14
