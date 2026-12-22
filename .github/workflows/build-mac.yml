@@ -17,27 +17,27 @@ jobs:
         run: |
           chmod +x make-dmg.sh sim/*.sh
           mkdir -p fotos
-          for a in arm64 x86_64; do ./make-dmg.sh $a; lipo -archs dist/$a/stage/"JBL Headphones.app"/Contents/MacOS/JBLHeadphones; done
+          for a in arm64 x86_64; do ./make-dmg.sh $a; lipo -archs dist/$a/stage/Concha.app/Contents/MacOS/Concha; done
 
       - name: Fones simulados, Apple Silicon (os 63 modelos e as travas de segurança)
-        run: python3 sim/test.py dist/arm64/stage/"JBL Headphones.app"
+        run: python3 sim/test.py dist/arm64/stage/Concha.app
 
       - name: Fones simulados, Intel
         if: always()
-        run: python3 sim/test.py dist/x86_64/stage/"JBL Headphones.app" x86_64
+        run: python3 sim/test.py dist/x86_64/stage/Concha.app x86_64
 
       - name: Janela do app
         if: always()
-        run: sim/tela.sh dist/arm64/stage/"JBL Headphones.app" fotos
+        run: sim/tela.sh dist/arm64/stage/Concha.app fotos
 
       - name: Booster com som de verdade
         if: always()
-        run: sim/booster.sh dist/arm64/stage/"JBL Headphones.app"
+        run: sim/booster.sh dist/arm64/stage/Concha.app
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: JBL-Headphones-dmg
+          name: Concha-dmg
           path: |
             dist/*.dmg
             fotos/

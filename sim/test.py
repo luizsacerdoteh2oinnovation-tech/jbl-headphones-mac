@@ -1,8 +1,8 @@
-"""Testa o app do DMG num Mac simulado (ver FakeBluetooth.m). Uso: python3 sim/test.py "caminho/JBL Headphones.app" [x86_64]"""
+"""Testa o app do DMG num Mac simulado (ver FakeBluetooth.m). Uso: python3 sim/test.py "caminho/Concha.app" [x86_64]"""
 import json, os, re, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 here = os.path.dirname(os.path.abspath(__file__)); app = sys.argv[1]; arch = sys.argv[2] if len(sys.argv) > 2 else 'arm64'
-binary, lib = os.path.join(app, 'Contents/MacOS/JBLHeadphones'), os.path.join(tempfile.gettempdir(), f'fake-{arch}.dylib')
+binary, lib = os.path.join(app, 'Contents/MacOS/Concha'), os.path.join(tempfile.gettempdir(), f'fake-{arch}.dylib')
 subprocess.run(['clang', '-arch', arch, '-dynamiclib', '-fobjc-arc', '-Wno-everything', '-framework', 'Foundation', '-framework', 'IOBluetooth', '-framework', 'CoreBluetooth',
                 os.path.join(here, 'FakeBluetooth.m'), '-o', lib], check=True)
 KEYS = dict(n='Cancelamento de ruído', a='Ambiente', t='Talk-through', p='Transparência', d='Automático', o='Desligado')

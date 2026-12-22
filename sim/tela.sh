@@ -2,7 +2,7 @@
 # Abre a janela do app com um Haylou S40 renomeado (simulado), troca o modo pelo botão e fotografa a tela.
 APP="$1"; OUT="$2"; export SIM_LOG="$(mktemp)"
 export SIM='[{"name":"Fone do Luiz","address":"50:1B:6A:CF:75:7E","proto":"haylou","paired":true,"connected":true},{"name":"JBL Wave Buds 2","address":"AA:AA:AA:AA:AA:AA","proto":"jbl","rssi":-20}]'
-DYLD_INSERT_LIBRARIES="$TMPDIR/fake-arm64.dylib" "$APP/Contents/MacOS/JBLHeadphones" & P=$!
+DYLD_INSERT_LIBRARIES="$TMPDIR/fake-arm64.dylib" "$APP/Contents/MacOS/Concha" & P=$!
 sleep 7; screencapture -x "$OUT/tela-1-detectado.png"
 osascript -e 'tell application "System Events" to tell (first process whose unix id is '$P')
   set frontmost to true

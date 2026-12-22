@@ -12,7 +12,7 @@ enum Theme {
     static let featured = Color(red: 45 / 255, green: 212 / 255, blue: 191 / 255)
 }
 
-// As fotos ficam em JBL Headphones.app/Contents/Resources/img (copiadas pelo build-app.sh).
+// As fotos ficam em Concha.app/Contents/Resources/img (copiadas pelo build-app.sh).
 enum Photos {
     private static var cache: [String: NSImage] = [:]
     static func image(_ key: String) -> NSImage? {
@@ -95,7 +95,10 @@ struct SidePanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("FONE EM USO").font(.system(size: 11, weight: .bold)).tracking(1).foregroundColor(Theme.muted)
+            HStack(spacing: 8) {
+                if let logo = Photos.image("logo") { Image(nsImage: logo).resizable().frame(width: 32, height: 32).accessibilityHidden(true) }
+                Text("Concha").font(.system(size: 18, weight: .bold)).foregroundColor(.white)
+            }
             Group {
                 if let img = Photos.image(dev.model.img) {
                     Image(nsImage: img).resizable().scaledToFit()

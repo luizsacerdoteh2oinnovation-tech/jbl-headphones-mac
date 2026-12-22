@@ -1,4 +1,4 @@
-JBL Headphones para Mac (projeto Swift)
+Concha para Mac (projeto Swift)
 
 O QUE FUNCIONA
 - Detecção automática: o app acha sozinho o fone do catálogo pareado com este computador, mesmo com o nome trocado.
@@ -17,7 +17,7 @@ ANTES DE ABRIR
 - Feche no celular o app do fone (JBL Headphones, Haylou Sound ou Galaxy Wearable).
 
 COMPILAR: ./build-app.sh (precisa do Xcode ou das Command Line Tools). DMG: ./make-dmg.sh arm64 (ou x86_64).
-TESTAR SEM FONE: python3 sim/test.py "JBL Headphones.app" abre o app num Mac simulado, com fones falsos dos 63 modelos.
+TESTAR SEM FONE: python3 sim/test.py "Concha.app" abre o app num Mac simulado, com fones falsos dos 63 modelos.
 O catálogo vem de jbl-app/Catalog.cs (projeto do Windows) pelo gen_catalog.py.
 
 As fotos são das marcas (JBL, Haylou, Samsung): uso pessoal, não redistribuir.

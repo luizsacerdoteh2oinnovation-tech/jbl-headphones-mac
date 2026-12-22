@@ -17,7 +17,7 @@ PY
 level() { ffmpeg -hide_banner -f avfoundation -i ":BlackHole 2ch" -t 2 -af volumedetect -f null - 2>&1 | sed -n 's/.*max_volume: \(.*\) dB/\1/p'; }
 afplay "$T/tom.wav" & sleep 2
 BEFORE="$(level)"
-"$APP/Contents/MacOS/JBLHeadphones" --booster & P=$!; sleep 5
+"$APP/Contents/MacOS/Concha" --booster & P=$!; sleep 5
 DURING="$(level)"; wait $P; R=$?; sleep 1
 AFTER="$(level)"; kill %1 2>/dev/null
 echo "booster: antes ${BEFORE} dB, ligado ${DURING} dB, depois ${AFTER} dB (código $R)"

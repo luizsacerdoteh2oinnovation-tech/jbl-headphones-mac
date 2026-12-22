@@ -10,12 +10,12 @@ struct JBLHeadphonesApp: App {
     }
 
     var body: some Scene {
-        WindowGroup("JBL Headphones para Mac") { ContentView() }
+        WindowGroup("Concha") { ContentView() }
     }
 }
 
 /// Diagnóstico pelo Terminal, sem abrir janela: mostra os fones pareados, qual o app escolhe e o modo atual.
-/// Uso: "/Applications/JBL Headphones.app/Contents/MacOS/JBLHeadphones" --diag   (com --modos, passa por todos os modos do fone)
+/// Uso: "/Applications/Concha.app/Contents/MacOS/Concha" --diag   (com --modos, passa por todos os modos do fone)
 enum Diagnostics {
     static func run(cycle: Bool) -> Never {
         Task { @MainActor in
