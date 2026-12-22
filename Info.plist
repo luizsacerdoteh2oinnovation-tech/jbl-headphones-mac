@@ -6,11 +6,12 @@
     <key>CFBundleIdentifier</key><string>local.jblheadphones.mac</string>
     <key>CFBundleName</key><string>JBL Headphones</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>1.0</string>
+    <key>CFBundleShortVersionString</key><string>2.0</string>
     <key>CFBundleVersion</key><string>1</string>
     <key>LSMinimumSystemVersion</key><string>13.0</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSPrincipalClass</key><string>NSApplication</string>
-    <key>NSBluetoothAlwaysUsageDescription</key><string>Conectar ao seu JBL Wave Buds 2 para trocar o modo de ruído.</string>
+    <key>NSBluetoothAlwaysUsageDescription</key><string>Conectar ao seu fone para trocar o modo de ruído.</string>
+    <key>NSAudioCaptureUsageDescription</key><string>O booster captura o som do Mac para tocá-lo mais alto no seu fone. Nada é gravado.</string>
 </dict>
 </plist>

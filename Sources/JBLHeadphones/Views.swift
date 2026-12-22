@@ -24,43 +24,37 @@ enum Photos {
     }
 }
 
-/// Fones com controle (chave "Marca/Modelo" do catálogo) e o que está em uso.
+/// Os fones do catálogo e o que está em uso.
 final class Hub: ObservableObject {
-    let devices: [String: Device]
-    @Published var active: Device
-    @Published var detected = ""          // "Detectado: <nome no Bluetooth>"
+    private let phones = Dictionary(uniqueKeysWithValues: Catalog.all.map { ($0.id, Headphone($0)) })
+    @Published var active: Headphone
+    @Published var detected = ""                    // "Detectado: <nome no Bluetooth>"
+    @Published var paired: Set<String> = []         // modelos pareados com este Mac
 
-    init() {
-        let wave = WaveBuds2()
-        devices = [
-            "JBL/Wave Buds 2": wave,
-            "Haylou/S40": Haylou(name: "Haylou S40", image: "haylou_s40", model: "S40", wires: [1, 2, 4, 0]),
-            "Haylou/S30": Haylou(name: "Haylou S30", image: "haylou_s30", model: "S30", wires: [1, 2, 0]),
-        ]
-        active = wave
+    init() { active = phones["JBL/Wave Buds 2"]! }
+
+    func select(_ id: String) {
+        guard let d = phones[id], !active.busy else { return }
+        detected = ""
+        use(d)
     }
 
-    func select(_ key: String) {
-        guard let d = devices[key], d !== active, !active.busy else { return }
-        detected = ""
-        active.close()
-        active = d
+    private func use(_ d: Headphone) {
+        if d !== active { active.close(); active = d }
         d.apply(nil)
     }
 
-    /// Ao abrir: acha sozinho o fone compatível pareado com este Mac (Device ID ou serviço), com qualquer nome.
-    func autoDetect() {
-        let compatible = Paired.list().filter { $0.isWaveBuds2 || $0.isHaylou }
-        guard let pick = compatible.first(where: { $0.connected }) ?? compatible.first else {
-            active.status = "Nenhum fone compatível está pareado com este Mac. Pareie o seu fone em Ajustes do Sistema > Bluetooth e reabra o app."
+    /// Ao abrir: acha sozinho o fone do catálogo pareado com este Mac, com qualquer nome.
+    @MainActor func autoDetect() async {
+        let list = await Paired.refreshed()
+        paired = Set(list.compactMap { $0.model?.id })
+        guard let pick = Paired.pick(list), let model = pick.model, let d = phones[model.id] else {
+            active.status = "Nenhum fone do catálogo está pareado com este Mac. Pareie o seu fone em Ajustes do Sistema > Bluetooth e reabra o app."
             return
         }
-        let key = pick.isWaveBuds2 ? "JBL/Wave Buds 2" : (pick.haylouModel == "S30" ? "Haylou/S30" : "Haylou/S40")
-        guard let d = devices[key] else { return }
-        if let h = d as? Haylou { h.address = pick.device.addressString }
-        if d !== active { active.close(); active = d }
+        d.address = pick.address
         detected = "Detectado: \"\(pick.name)\""
-        d.apply(nil)
+        use(d)
     }
 }
 
@@ -78,40 +72,40 @@ struct ModeButtonStyle: ButtonStyle {
 
 struct ContentView: View {
     @StateObject private var hub = Hub()
+    @StateObject private var booster = Booster()
     @State private var query = ""
-    @State private var note = ""
 
     var body: some View {
         HStack(spacing: 0) {
-            SidePanel(dev: hub.active, detected: hub.detected, note: $note).frame(width: 330)
-            CatalogView(hub: hub, query: $query, note: $note)
+            SidePanel(dev: hub.active, detected: hub.detected, booster: booster).frame(width: 330)
+            CatalogView(hub: hub, query: $query)
         }
         .background(Theme.bg)
         .preferredColorScheme(.dark)
         .frame(minWidth: 940, minHeight: 640)
-        .onAppear { hub.autoDetect() }
+        .task { await hub.autoDetect() }
     }
 }
 
 struct SidePanel: View {
-    @ObservedObject var dev: Device
+    @ObservedObject var dev: Headphone
     let detected: String
-    @Binding var note: String
+    @ObservedObject var booster: Booster
     private let columns = [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("FONE EM USO").font(.system(size: 11, weight: .bold)).tracking(1).foregroundColor(Theme.muted)
             Group {
-                if let img = Photos.image(dev.image) {
+                if let img = Photos.image(dev.model.img) {
                     Image(nsImage: img).resizable().scaledToFit()
                 } else {
                     Color.clear
                 }
             }
             .frame(maxWidth: .infinity).frame(height: 170).padding(.top, 14)
-            Text(dev.name).font(.system(size: 22, weight: .bold)).padding(.top, 6)
-            Text(dev.current.map { "● " + $0 } ?? "Sem modo confirmado")
+            Text(dev.model.fullName).font(.system(size: 22, weight: .bold)).padding(.top, 6)
+            Text(dev.current.map { "● " + $0 } ?? (dev.modes.isEmpty ? "Só booster" : "Sem modo confirmado"))
                 .font(.system(size: 13, weight: .bold)).foregroundColor(Theme.accent).padding(.top, 4)
             if !detected.isEmpty {
                 Text(detected).font(.system(size: 11)).foregroundColor(Theme.muted).lineLimit(1).padding(.top, 2)
@@ -120,23 +114,32 @@ struct SidePanel: View {
             Text("RUÍDO").font(.system(size: 11, weight: .bold)).tracking(1).foregroundColor(Theme.muted).padding(.top, 22)
             LazyVGrid(columns: columns, spacing: 8) {
                 ForEach(dev.modes) { m in
-                    Button(m.label) { note = ""; dev.apply(m.key) }
+                    Button(m.label) { dev.apply(m.key) }
                         .buttonStyle(ModeButtonStyle(on: dev.current == m.key))
                         .disabled(dev.busy)
                 }
             }
             .padding(.top, 10)
 
-            Button("Atualizar / reconectar") { note = ""; dev.close(); dev.apply(nil) }
+            Button("Atualizar / reconectar") { dev.close(); dev.apply(nil) }
                 .buttonStyle(ModeButtonStyle(on: false))
                 .disabled(dev.busy)
                 .padding(.top, 8)
 
-            Text(note.isEmpty ? dev.status : note)
+            HStack {
+                Text("BOOSTER").font(.system(size: 11, weight: .bold)).tracking(1).foregroundColor(Theme.muted)
+                Spacer()
+                Text("+\(booster.db) dB").font(.system(size: 14, weight: .bold)).foregroundColor(Theme.accent)
+            }
+            .padding(.top, 20)
+            Slider(value: Binding(get: { Double(booster.db) }, set: { if Int($0) != booster.db { booster.set(Int($0)) } }), in: 0...Double(Gain.max), step: 1)
+                .tint(Theme.accent).accessibilityLabel("Booster em decibéis")
+            Text(booster.status).font(.system(size: 11)).foregroundColor(Theme.muted).fixedSize(horizontal: false, vertical: true)
+
+            Spacer(minLength: 12)
+            Text(dev.status)
                 .font(.system(size: 12)).foregroundColor(Theme.muted)
-                .fixedSize(horizontal: false, vertical: true).padding(.top, 16)
-            Spacer(minLength: 0)
-            Text("Sem booster de volume na versão Mac.").font(.system(size: 11)).foregroundColor(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(28)
         .frame(maxHeight: .infinity, alignment: .top)
@@ -147,10 +150,8 @@ struct SidePanel: View {
 struct CatalogView: View {
     @ObservedObject var hub: Hub
     @Binding var query: String
-    @Binding var note: String
 
-    private func visible(_ m: Headphone) -> Bool { query.isEmpty || m.name.localizedCaseInsensitiveContains(query) }
-    private func key(_ m: Headphone) -> String { "\(m.brand)/\(m.name)" }
+    private func visible(_ m: PhoneModel) -> Bool { query.isEmpty || m.name.localizedCaseInsensitiveContains(query) }
 
     // Marca com destaque primeiro; as demais na ordem do catálogo.
     private var brands: [String] {
@@ -166,7 +167,7 @@ struct CatalogView: View {
         return out
     }
 
-    private func items(_ brand: String, _ category: String) -> [Headphone] {
+    private func items(_ brand: String, _ category: String) -> [PhoneModel] {
         let list = Catalog.all.filter { $0.brand == brand && $0.category == category && visible($0) }
         return list.filter { $0.featured } + list.filter { !$0.featured }
     }
@@ -176,7 +177,7 @@ struct CatalogView: View {
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Catálogo").font(.system(size: 26, weight: .bold))
-                    Text("\(Catalog.all.count) modelos. Clique em um fone \"controlável\" para usá-lo.")
+                    Text("\(Catalog.all.count) modelos. O seu fone é detectado ao abrir; clique em outro para trocar.")
                         .font(.system(size: 12)).foregroundColor(Theme.muted)
                 }
                 Spacer()
@@ -210,16 +211,7 @@ struct CatalogView: View {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 168, maximum: 168), spacing: 12, alignment: .top)],
                           alignment: .leading, spacing: 12) {
                     ForEach(list) { m in
-                        let k = key(m)
-                        let device = hub.devices[k]
-                        CardView(model: m, supported: device != nil, selected: device != nil && device === hub.active) {
-                            if device != nil {
-                                note = ""
-                                hub.select(k)
-                            } else {
-                                note = "\(m.name): só catálogo. Controle disponível para Wave Buds 2, Haylou S30 e Haylou S40."
-                            }
-                        }
+                        CardView(model: m, paired: hub.paired.contains(m.id), selected: m.id == hub.active.model.id) { hub.select(m.id) }
                     }
                 }
             }
@@ -228,15 +220,14 @@ struct CatalogView: View {
 }
 
 struct CardView: View {
-    let model: Headphone
-    let supported: Bool
+    let model: PhoneModel
+    let paired: Bool
     let selected: Bool
     let onTap: () -> Void
 
     private var tag: String {
         if selected { return "EM USO" }
-        if model.featured { return supported ? "DESTAQUE · CONTROLE" : "DESTAQUE" }
-        return supported ? "CONTROLÁVEL" : ""
+        return paired ? "PAREADO AQUI" : model.featured ? "DESTAQUE" : ""
     }
 
     var body: some View {
