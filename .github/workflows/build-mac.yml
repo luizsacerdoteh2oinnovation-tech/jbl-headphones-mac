@@ -2,11 +2,13 @@ name: build-mac
 
 # Compila o app num Mac na nuvem, testa contra fones simulados e gera um DMG para Apple Silicon e outro para Intel.
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      mac: { description: 'Máquina', default: macos-latest }
 
 jobs:
   dmg:
-    runs-on: macos-latest   # Mac Apple Silicon atual do GitHub; o build x86_64 é cruzado pelo Xcode
+    runs-on: ${{ inputs.mac }}   # Mac Apple Silicon atual do GitHub; o build x86_64 é cruzado pelo Xcode
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4

@@ -1,33 +1,23 @@
 JBL Headphones para Mac (projeto Swift)
 
-IMPORTANTE: este código foi escrito num PC com Windows, sem Mac e sem compilador de Swift.
-Ele NUNCA foi compilado nem testado. Pode dar erro de compilação; se der, copie a mensagem e peça o ajuste.
+O QUE FUNCIONA
+- Detecção automática: o app acha sozinho o fone do catálogo pareado com este computador, mesmo com o nome trocado.
+- Modos de ruído em 58 dos 63 modelos do catálogo (os botões mudam conforme o fone).
+  Estes 5 não têm modos de ruído de fábrica, então neles só o booster age: Tune 520BT, Tune 720BT, Tune 730BT, Endurance Run 3, Endurance Pace.
+- Booster de 0 a +6 dB em qualquer fone.
+- Segurança: o app só manda comandos ao fone pareado aqui. Se achar por perto o fone de outra pessoa, ele pergunta
+  o endereço, vê que não é o seu e se desconecta.
 
-O QUE FAZ
-- Controla o ruído do JBL Wave Buds 2 (Bluetooth LE), do Haylou S30 e do Haylou S40 (Bluetooth clássico).
-- O catálogo tem 63 modelos; só os marcados "CONTROLÁVEL" respondem a comandos.
-- Não tem booster de volume (o Equalizer APO só existe para Windows).
-- Os protocolos são os mesmos do app de Windows (onde S30 e S40 funcionaram).
+TESTADO EM FONE DE VERDADE: Haylou S30, Haylou S40 e JBL Wave Buds 2 (em versões anteriores do app).
+Os outros modelos usam os comandos dos aplicativos oficiais e passaram em testes com fones simulados,
+mas ninguém os testou ainda num fone real. Se algum falhar, me mande a mensagem que aparecer no painel da esquerda.
 
-COMO COMPILAR (precisa do Xcode ou das Command Line Tools)
-1. Descompacte esta pasta.
-2. Abra o Terminal e rode, uma linha por vez:
-     xcode-select --install          (só se ainda não tiver as ferramentas; pode pular se tiver o Xcode)
-     cd "caminho/da/pasta/JBLHeadphones-Mac"
-     chmod +x build-app.sh
-     ./build-app.sh
-3. O script compila, monta "JBL Headphones.app", assina localmente e roda um autoteste dos protocolos
-   (deve imprimir "ok"). Depois abra com:  open "JBL Headphones.app"
-4. Na primeira vez o macOS pede permissão de Bluetooth: aceite.
-   Se bloquear o app, clique com o botão direito no .app > Abrir.
+ANTES DE ABRIR
+- Pareie o fone nas configurações de Bluetooth do computador e tire-o do estojo.
+- Feche no celular o app do fone (JBL Headphones, Haylou Sound ou Galaxy Wearable).
 
-COMO USAR
-- Wave Buds 2: ligado, perto do Mac, com o app JBL do celular fechado.
-- Haylou S30/S40: pareie em Ajustes do Sistema > Bluetooth e desconecte o fone do app Haylou do celular.
-- Clique no cartão do fone no catálogo para usá-lo; use os botões de modo no painel da esquerda.
-
-SE ALGO FALHAR
-- Mensagens aparecem no painel da esquerda. Para o Haylou, anote a mensagem exata.
-- Alternativa só para o Wave Buds 2: a página JBL-Headphones.html (versão web) no Chrome ou Edge.
+COMPILAR: ./build-app.sh (precisa do Xcode ou das Command Line Tools). DMG: ./make-dmg.sh arm64 (ou x86_64).
+TESTAR SEM FONE: python3 sim/test.py "JBL Headphones.app" abre o app num Mac simulado, com fones falsos dos 63 modelos.
+O catálogo vem de jbl-app/Catalog.cs (projeto do Windows) pelo gen_catalog.py.
 
 As fotos são das marcas (JBL, Haylou, Samsung): uso pessoal, não redistribuir.

@@ -15,6 +15,4 @@ cp -R img "$APP/Contents/Resources/img"
 # Assinatura "ad-hoc": o macOS exige alguma assinatura para liberar o Bluetooth.
 codesign --force --deep --sign - "$APP"
 
-echo "Autoteste do protocolo:"
-"$APP/Contents/MacOS/JBLHeadphones" --selftest && echo "  ok" || { echo "  FALHOU"; exit 1; }
 echo "Pronto: $(pwd)/$APP  (abra com: open \"$APP\")"
