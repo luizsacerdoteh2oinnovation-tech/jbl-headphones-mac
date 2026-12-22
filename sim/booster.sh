@@ -17,8 +17,8 @@ PY
 level() { ffmpeg -hide_banner -f avfoundation -i ":BlackHole 2ch" -t 2 -af volumedetect -f null - 2>&1 | sed -n 's/.*max_volume: \(.*\) dB/\1/p'; }
 afplay "$T/tom.wav" & sleep 2
 BEFORE="$(level)"
-"$APP/Contents/MacOS/Concha" --booster & P=$!; sleep 5
-DURING="$(level)"; wait $P; R=$?; sleep 1
+"$APP/Contents/MacOS/Concha" --booster & P=$!; sleep 3
+DURING="$(level)"; kill -0 $P || echo "booster: desligou antes da medida"; wait $P; R=$?; sleep 1
 AFTER="$(level)"; kill %1 2>/dev/null
 echo "booster: antes ${BEFORE} dB, ligado ${DURING} dB, depois ${AFTER} dB (código $R)"
 python3 -c "b,d,a=map(float,('$BEFORE','$DURING','$AFTER')); ok=abs(d-b-6)<0.7 and abs(a-b)<0.7; print('booster: ganho de %.1f dB, %s' % (d-b, 'certo' if ok else 'ERRADO')); exit(not ok)"

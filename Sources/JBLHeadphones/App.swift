@@ -45,7 +45,7 @@ enum Diagnostics {
         Task { @MainActor in
             let started = await wait(8000) { b.running && b.meter.pointee.output > 0 }
             var i: Float = 0, o: Float = 0
-            _ = await wait(1500) { i = max(i, b.meter.pointee.input); o = max(o, b.meter.pointee.output); return false }
+            _ = await wait(9000) { i = max(i, b.meter.pointee.input); o = max(o, b.meter.pointee.output); return false }
             print("booster: \(started ? "ligado" : "parado") | entrada \(i) | saída \(o) | \(b.status)")
             b.set(before)
             b.stop()
