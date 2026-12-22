@@ -15,7 +15,7 @@ MINE, OTHER = '50:1B:6A:CF:75:7E', 'AA:AA:AA:AA:AA:AA'
 def run(phones, *args):
     """Roda o app com estes fones por perto; devolve o que ele imprimiu e os comandos que cada fone recebeu."""
     fd, log = tempfile.mkstemp(); os.close(fd)
-    env = dict(os.environ, SIM=json.dumps(phones), SIM_LOG=log, DYLD_INSERT_LIBRARIES=lib)
+    env = dict(os.environ, SIM=json.dumps(phones), SIM_LOG=log)
     try: r = subprocess.run(['arch', '-' + arch, '-e', 'DYLD_INSERT_LIBRARIES=' + lib, binary, '--diag', *args], env=env, capture_output=True, text=True, timeout=90)
     except subprocess.TimeoutExpired as e: return f'TRAVOU {e.stdout}', {}
     got = {}
