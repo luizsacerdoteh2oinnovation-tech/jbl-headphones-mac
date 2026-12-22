@@ -1,44 +1,44 @@
 name: build-mac
 
-# Compila o app Swift num Mac na nuvem e gera um DMG para Apple Silicon (arm64) e outro para Intel (x86_64).
+# Compila o app num Mac na nuvem, testa contra fones simulados e gera um DMG para Apple Silicon e outro para Intel.
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      mac: { description: 'Máquina', default: macos-latest }
 
 jobs:
   dmg:
-    runs-on: macos-latest   # Mac Apple Silicon atual do GitHub; o build x86_64 é cruzado pelo Xcode
+    runs-on: ${{ inputs.mac }}   # Mac Apple Silicon atual do GitHub; o build x86_64 é cruzado pelo Xcode
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
-      - name: Versão do Swift
-        run: swift --version
-
-      - name: DMG Apple Silicon (arm64)
+      - name: DMGs
         run: |
-          chmod +x make-dmg.sh
-          ./make-dmg.sh arm64
+          chmod +x make-dmg.sh sim/*.sh
+          mkdir -p fotos
+          for a in arm64 x86_64; do ./make-dmg.sh $a; lipo -archs dist/$a/stage/Concha.app/Contents/MacOS/Concha; done
 
-      - name: DMG Intel (x86_64)
-        run: ./make-dmg.sh x86_64
+      - name: Fones simulados, Apple Silicon (os 63 modelos e as travas de segurança)
+        run: python3 sim/test.py dist/arm64/stage/Concha.app
 
-      - name: Autoteste dos protocolos (arm64, nativo)
-        run: |
-          dist/arm64/stage/"JBL Headphones.app"/Contents/MacOS/JBLHeadphones --selftest
-          echo "autoteste arm64: ok"
+      - name: Fones simulados, Intel
+        if: always()
+        run: python3 sim/test.py dist/x86_64/stage/Concha.app x86_64
 
-      - name: Autoteste dos protocolos (x86_64, via Rosetta, se disponível)
-        continue-on-error: true
-        run: |
-          arch -x86_64 dist/x86_64/stage/"JBL Headphones.app"/Contents/MacOS/JBLHeadphones --selftest
-          echo "autoteste x86_64: ok"
+      - name: Janela do app
+        if: always()
+        run: sim/tela.sh dist/arm64/stage/Concha.app fotos
 
-      - name: Arquiteturas dos binários
-        run: |
-          lipo -archs dist/arm64/stage/"JBL Headphones.app"/Contents/MacOS/JBLHeadphones
-          lipo -archs dist/x86_64/stage/"JBL Headphones.app"/Contents/MacOS/JBLHeadphones
+      - name: Booster com som de verdade
+        if: always()
+        run: sim/booster.sh dist/arm64/stage/Concha.app
 
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: JBL-Headphones-dmg
-          path: dist/*.dmg
+          name: Concha-dmg
+          path: |
+            dist/*.dmg
+            fotos/
           retention-days: 14
